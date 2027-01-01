@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agni-lang"
+version = "1.0.0"
+description = "Agni: a small, safe language for space, crypto and AI maths - units, exact numbers, secrets and contracts built in."
+readme = "README.md"
+requires-python = ">=3.8"
+license = {text = "MIT"}
+authors = [{name = "Sumanth Yalamandala"}]
+keywords = ["programming-language", "interpreter", "compiler", "units", "education"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Topic :: Software Development :: Interpreters",
+    "Topic :: Software Development :: Compilers",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/sun1-lucky/agni"
+Documentation = "https://github.com/sun1-lucky/agni/blob/main/docs/LANGUAGE.md"
+Issues = "https://github.com/sun1-lucky/agni/issues"
+
+[project.optional-dependencies]
+compiler = ["ziglang"]   # a C compiler for `agni build` on any OS, if you don't have clang/gcc
+
+[project.scripts]
+agni = "agni.cli:main"
+
+[tool.setuptools]
+packages = ["agni"]
+
+[tool.setuptools.package-data]
+agni = ["std/*.agni"]

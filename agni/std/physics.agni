@@ -1,0 +1,21 @@
+# Agni standard library: physical constants (CODATA 2018 exact / recommended values)
+let c_light = 299792458 m/s
+let G = 0.000000000066743 m^3/kg/s^2
+let g0 = 9.80665 m/s^2
+let earth_mass = 5.9722e24 kg
+let earth_radius = 6371 km
+let moon_distance = 384400 km
+let sun_mass = 1.98847e30 kg
+
+fn escape_velocity(mass, radius) requires mass > 0 kg and radius > 0 m {
+    return sqrt(2 * G * mass / radius)
+}
+
+fn orbital_speed(mass, radius) requires mass > 0 kg and radius > 0 m {
+    return sqrt(G * mass / radius)
+}
+
+# Tsiolkovsky rocket equation: delta-v from exhaust speed and wet/dry mass
+fn delta_v(exhaust_speed, wet_mass, dry_mass) requires wet_mass > dry_mass and dry_mass > 0 kg {
+    return exhaust_speed * log(wet_mass / dry_mass)
+}

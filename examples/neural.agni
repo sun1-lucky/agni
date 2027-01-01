@@ -1,0 +1,44 @@
+# NEURAL: a tiny 2-layer network learns XOR with plain Agni
+seed(7)
+
+fn rand_matrix(rows, cols) {
+    let m = []
+    for r in range(rows) {
+        let row = []
+        for c in range(cols) { push(row, random() * 2 - 1) }
+        push(m, row)
+    }
+    return m
+}
+
+let X = [[0, 0], [0, 1], [1, 0], [1, 1]]
+let Y = [0, 1, 1, 0]
+
+let W1 = rand_matrix(4, 2)      # 2 inputs -> 4 hidden
+let b1 = zeros(4)
+let W2 = rand_matrix(1, 4)[0]   # 4 hidden -> 1 output
+let b2 = 0
+let lr = 1.5
+
+for epoch in range(3000) {
+    for i in range(4) {
+        let x = X[i]
+        let h = sigmoid(W1 @ x + b1)
+        let out = sigmoid(W2 @ h + b2)
+        # backpropagation
+        let d_out = (out - Y[i]) * out * (1 - out)
+        let d_h = W2 * d_out * h * (1 - h)
+        W2 = W2 - lr * d_out * h
+        b2 = b2 - lr * d_out
+        for j in range(4) {
+            W1[j] = W1[j] - lr * d_h[j] * x
+        }
+        b1 = b1 - lr * d_h
+    }
+}
+
+for i in range(4) {
+    let h = sigmoid(W1 @ X[i] + b1)
+    let out = sigmoid(W2 @ h + b2)
+    print(X[i], "->", round(out, 3), "(want", str(Y[i]) + ")")
+}

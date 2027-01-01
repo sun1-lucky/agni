@@ -1,0 +1,44 @@
+# WALLET: your own currencies, maps, contracts and error handling
+unit usd
+unit inr
+unit btc
+
+let rates = {"btc_usd": 97250.00 usd/btc, "usd_inr": 85.62 inr/usd}
+
+let wallet = {"btc": 0.125 btc, "usd": 1500.00 usd}
+
+fn btc_to_usd(amount) requires amount >= 0 btc {
+    return amount * rates["btc_usd"]
+}
+
+fn pay(currency, amount) requires amount > 0 * wallet[currency] ensures wallet[currency] >= 0 * result {
+    if amount > wallet[currency] {
+        error("Not enough " + currency + " (have " + str(wallet[currency]) + ")")
+    }
+    wallet[currency] -= amount
+    return wallet[currency]
+}
+
+let worth = btc_to_usd(wallet["btc"]) + wallet["usd"]
+print("Total worth:", fixed(worth, 2))
+print("In rupees:  ", fixed(worth * rates["usd_inr"], 2))
+
+print("Pay 250 usd, left:", pay("usd", 250.00 usd))
+
+try {
+    pay("btc", 1 btc)
+} catch problem {
+    print("Payment refused:", problem)
+}
+
+# Agni will not let you add dollars to bitcoin by mistake:
+try {
+    let oops = wallet["usd"] + wallet["btc"]
+} catch problem {
+    print("Blocked:", problem)
+}
+
+# Secrets stay secret, even in logs
+secret let api_key = "live_sk_4f9a2b7c"
+print("Using key", api_key, "fingerprint", hash(api_key))
+print("Session token:", random_token(16))

@@ -1,0 +1,30 @@
+# Agni standard library: exact money helpers
+
+# percentage of an amount, e.g. percent(200 coin, 2.5) -> 5 coin
+fn percent(amount, rate) {
+    return amount * rate / 100
+}
+
+# compound growth, e.g. compound(1000 coin, 7, 10) -> value after 10 periods at 7%
+fn compound(amount, rate, periods) requires periods >= 0 {
+    let total = amount
+    for i in range(periods) {
+        total = total + total * rate / 100
+    }
+    return total
+}
+
+# split an amount into n equal parts without losing a cent: returns a list
+fn split_evenly(amount, n, step) requires n > 0 {
+    let share = floor(amount / n / step) * step
+    let parts = []
+    for i in range(n) { push(parts, share) }
+    let left = amount - share * n
+    let i = 0
+    while left >= step {
+        parts[i] = parts[i] + step
+        left = left - step
+        i = i + 1
+    }
+    return parts
+}

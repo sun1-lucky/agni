@@ -1,0 +1,17 @@
+# CRYPTO: exact maths, secrets and contracts
+print("0.1 + 0.2 == 0.3 ?", 0.1 + 0.2 == 0.3)   # false in Python & JavaScript
+
+secret let private_key = "sk_9f2a77c1"
+print("My key is:", private_key)               # never leaks
+
+
+let balance = 100.50 coin
+
+fn transfer(amount) requires amount > 0 coin and amount <= balance ensures result >= 0 coin {
+    balance = balance - amount
+    return balance
+}
+
+print("After sending 40.25:", transfer(40.25 coin))
+print("Trying to send 999 coins...")
+transfer(999 coin)

@@ -1,0 +1,9 @@
+# FIB: recursion + contracts, fast when compiled (agni build examples/fib.agni)
+fn fib(n) requires n >= 0 ensures result >= 0 {
+    if n < 2 { return n }
+    return fib(n - 1) + fib(n - 2)
+}
+
+let start = clock()
+print("fib(27) =", fib(27))
+print("took", round(clock() - start, 3))

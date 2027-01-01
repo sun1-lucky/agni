@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+dist/
+*.c
+!agni/**/*.c
+examples/*.exe
+examples/primes
+examples/fib
+examples/space_c
+examples/crypto_c

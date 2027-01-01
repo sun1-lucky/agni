@@ -1,0 +1,21 @@
+# ROCKET: a two-stage launch budget with real physics and units
+import "physics"
+
+let stage1 = delta_v(3.3 km/s, 550 t, 160 t)
+let stage2 = delta_v(3.4 km/s, 120 t, 25 t)
+let total = stage1 + stage2
+let needed = orbital_speed(earth_mass, earth_radius + 400 km) + 1.5 km/s   # + gravity & drag losses
+
+print("Stage 1 delta-v:", stage1 to km/s)
+print("Stage 2 delta-v:", stage2 to km/s)
+print("Total:          ", total to km/s)
+print("Needed for ISS orbit:", needed to km/s)
+
+if total >= needed {
+    print("GO for orbit, margin", (total - needed) to m/s)
+} else {
+    print("NO GO, short by", (needed - total) to m/s)
+}
+
+print("Escape velocity from Earth:", escape_velocity(earth_mass, earth_radius) to km/s)
+print("Light takes", moon_distance / c_light, "to reach the Moon")

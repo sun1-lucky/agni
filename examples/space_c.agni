@@ -1,0 +1,16 @@
+# SPACE: units are built into the language
+let moon = 384400 km
+let trip = 3 day
+let speed = moon / trip
+print("Speed to the Moon:", speed to km/h)
+
+let mass = 1200 kg
+let gravity = 9.81 m / s / s      # metres per second squared
+let weight = mass * gravity
+print("Lander weight:", weight to N)
+
+let mars = 1.52 AU
+print("Mars orbit radius:", mars to km)
+
+# The bug that destroyed NASA's Mars Climate Orbiter (1999): mixing units.
+# Agni refuses to launch it:
