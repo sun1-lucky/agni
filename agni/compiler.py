@@ -707,7 +707,9 @@ def build(c_code, out_path, cc=None, opt="-O2"):
     with os.fdopen(fd, "w", encoding="utf-8") as fh:
         fh.write(c_code)
     try:
-        cmd = compiler + [opt, "-std=gnu99", "-o", out_path, c_path, "-lm"]
+        cmd = compiler + [opt, "-std=gnu99", "-o", out_path, c_path]
+        if os.name != "nt":
+            cmd.append("-lm")      # Windows has maths in the C runtime; there is no m.lib
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:
             raise RuntimeError(r.stderr.strip() or "C compiler failed")

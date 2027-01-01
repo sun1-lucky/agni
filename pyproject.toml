@@ -7,7 +7,7 @@ name = "agni-lang"
 version = "1.0.0"
 description = "Agni: a small, safe language for space, crypto and AI maths - units, exact numbers, secrets and contracts built in."
 readme = "README.md"
-requires-python = ">=3.8"
+requires-python = ">=3.9"
 license = {text = "MIT"}
 authors = [{name = "Sumanth Yalamandala"}]
 keywords = ["programming-language", "interpreter", "compiler", "units", "education"]

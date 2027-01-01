@@ -19,7 +19,7 @@ let oops = moon + 3 day
 
 ## Install
 
-Needs Python 3.8 or newer. Works on Windows, macOS, Linux and Android.
+Needs Python 3.9 or newer. Works on Windows, macOS, Linux and Android.
 
 ```bash
 git clone https://github.com/sun1-lucky/agni && cd agni
