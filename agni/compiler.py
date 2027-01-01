@@ -584,7 +584,7 @@ class Compiler:
     def compile_ast(self, prog):
         main_body = self.block(prog, self.globals)
         return (RUNTIME + "\n".join(self.global_decls) + "\n\n" + "\n".join(self.protos) + "\n\n" +
-                "\n".join(self.fn_code) + "\nint main(void) {\n  setvbuf(stdout, NULL, _IOLBF, 0);\n  " +
+                "\n".join(self.fn_code) + "\nint main(void) {\n  " +
                 main_body + "\n  return 0;\n}\n")
 
 
