@@ -1,0 +1,22 @@
+# PYTHON LIBRARIES: Agni can use any Python library (install with: agni install numpy)
+let math = python("math")
+print("gcd(84, 36) =", math.gcd(84, 36))
+
+let stats = python("statistics")
+print("median:", stats.median([3, 1, 4, 1, 5, 9, 2, 6]))
+
+let dt = python("datetime")
+print("today:", dt.date.today().isoformat())
+
+# named inputs and Agni functions as callbacks
+let b = python("builtins")
+print(b.sorted(["fire", "blood", "agni"], key=fn(w) { return len(w) }, reverse=true))
+
+# numpy does its maths in C, so big arrays are fast
+try {
+    let np = python("numpy")
+    let a = np.arange(1000000)
+    print("sum of 0..999999 with numpy:", a.sum())
+} catch err {
+    print("(numpy not installed: agni install numpy)")
+}

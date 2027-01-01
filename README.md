@@ -1,4 +1,4 @@
-# Agni 1.0 🔥
+# Agni 1.1 🔥
 
 [![tests](https://github.com/sun1-lucky/agni/actions/workflows/ci.yml/badge.svg)](https://github.com/sun1-lucky/agni/actions/workflows/ci.yml)
 
@@ -39,7 +39,9 @@ In Pydroid 3, open `play.py` and press Play (it runs the demos, then opens the p
 | Command | What it does |
 |---|---|
 | `agni FILE [args]` | Run a program (everything supported) |
-| `agni build FILE [-o OUT]` | Compile to a native program, about 50-1000x faster |
+| `agni run --fast FILE` | Compile to native code, cache it and run it: C speed. Falls back to the interpreter if needed |
+| `agni build FILE [-o OUT]` | Compile to a native program you can share |
+| `agni install LIB` | Install a Python library to use from Agni |
 | `agni check FILE` | Find errors, including unit mix-ups, without running |
 | `agni repl` | Interactive prompt (`:help`, `:vars`, `:quit`) |
 | `agni demo` | Built-in demos |
@@ -57,6 +59,11 @@ In Pydroid 3, open `play.py` and press Play (it runs the demos, then opens the p
 - **Contracts**: `fn transfer(a) requires a > 0 coin ensures result >= 0 coin { ... }` blocks bad calls before they run.
 - **AI maths**: vectors and matrices, `@` for dot and matrix products, `sigmoid`, `relu`, `softmax`, `tanh`,
   `mean`, `std`, `argmax`, `zeros`, `transpose`. See `examples/neural.agni`, a network that learns XOR.
+- **Any Python library**: `let np = python("numpy")`, then `np.array([1, 2, 3]) * 2`. NumPy, pandas, requests,
+  PyTorch, matplotlib: anything `pip` can install, with named inputs (`f(x, color="red")`) and Agni functions as callbacks.
+  Units and secrets can't leak into Python by accident.
+- **C speed when compiled**: `agni run --fast` runs number crunching as fast as C and 25-50x faster than Python.
+  See [benchmarks](benchmarks/README.md).
 - **Friendly errors**: plain English, the line number, the line itself, and a hint. Never a Python traceback.
 - **Batteries**: lists, maps, closures, `try`/`catch`, `import`, files, JSON, HTTP, random numbers, time.
 - **Standard library**: `import "physics"` (constants, escape velocity, rocket equation),
@@ -71,7 +78,8 @@ In Pydroid 3, open `play.py` and press Play (it runs the demos, then opens the p
 | `examples/crypto.agni` | exact money, secrets, contracts |
 | `examples/wallet.agni` | your own currencies, maps, error handling |
 | `examples/ai.agni`, `examples/neural.agni` | neural-net maths, training a network |
-| `examples/primes.agni`, `examples/fib.agni` | compile these with `agni build` to feel the speed |
+| `examples/python_libs.agni` | using Python libraries (math, statistics, numpy) |
+| `examples/primes.agni`, `examples/fib.agni` | run these with `agni run --fast` to feel the speed |
 
 ## Learn the language
 
@@ -83,13 +91,16 @@ Read [docs/LANGUAGE.md](docs/LANGUAGE.md). It covers every statement, operator, 
 python -m unittest discover -s tests
 ```
 
-64 tests: the language, secrets, contracts, imports, the CLI and REPL, every example, a fuzzer that feeds
+74 tests: the language, secrets, contracts, imports, the CLI and REPL, every example, a fuzzer that feeds
 thousands of random programs in and checks Agni never crashes, and tests that compiled programs print
 exactly what the interpreter prints. CI runs them on Windows, macOS and Linux.
 
-## Honest limits (1.0)
+## Honest limits (1.1)
 
-- The interpreter is written in Python. It's fine for scripts, learning and tools; use `agni build` for heavy loops.
+- No language is 100x faster than C or Rust. Compiled Agni matches C on number crunching; see the benchmarks.
+- The interpreter is written in Python and is slower than Python on tight loops. Use `agni run --fast` for heavy
+  loops, or hand the heavy part to a Python library like NumPy (which runs in C).
+- Python libraries work in the interpreter, not yet in compiled mode.
 - Compiled mode covers numbers with units, text, secrets, functions (with recursion and contracts), loops and
   the maths builtins. Lists, maps, `try`/`catch` and file/web builtins run in the interpreter only for now;
   `agni check` tells you which line needs it.

@@ -303,12 +303,25 @@ def make_builtins(it):
         return [list(c) for c in zip(*a)]
 
     # ---------------------------------------------------------- lists
+    @reg("python", 1)
+    def _python(args, line):
+        from .pybridge import import_module
+        name = args[0]
+        if not isinstance(name, str):
+            raise AgniError("python() needs the library's name as text, e.g. python(\"numpy\").", line)
+        return import_module(name, line)
+
     @reg("len", 1)
     def _len(args, line):
         a = args[0]
         no_secret(a, line, "measured")
         if isinstance(a, (list, str, dict)):
             return Q(len(a))
+        if type(a).__name__ == "PyObj":
+            try:
+                return Q(len(a.obj))
+            except TypeError:
+                raise AgniError("This Python %s has no length." % type(a.obj).__name__, line)
         raise AgniError("len() needs a list, text or map, not %s." % type_name(a), line)
 
     @reg("range", lo=1, hi=3)

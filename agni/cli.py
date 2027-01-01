@@ -2,6 +2,8 @@
 
   agni FILE [args...]          run a program (same as: agni run FILE)
   agni run FILE [args...]      run with the interpreter (everything supported)
+  agni run --fast FILE         compile to native code and run it (C speed), if the program allows
+  agni install LIB             install a Python library to use with python("LIB")
   agni build FILE [-o OUT]     compile to a native program (fast)
   agni check FILE              find errors (including unit mix-ups) without running
   agni repl                    interactive prompt (also: just `agni`)
@@ -15,7 +17,7 @@ import sys
 from . import __version__
 from .errors import AgniError, Unsupported
 
-COMMANDS = ("run", "build", "check", "repl", "demo", "help")
+COMMANDS = ("run", "build", "check", "repl", "demo", "help", "install")
 
 
 def _err(ex, kind="Error"):
@@ -24,7 +26,53 @@ def _err(ex, kind="Error"):
 
 def cmd_run(a):
     from .runner import run_file
+    if a.fast:
+        code = run_fast(a.file, a.args)
+        if code is not None:
+            return code
     return run_file(a.file, argv=a.args)
+
+
+def run_fast(path, args):
+    """Compile to a cached native program and run it. Returns None to fall back to the interpreter."""
+    import hashlib
+    import subprocess
+    from .parser import Loader
+    from .compiler import Compiler, build, find_cc
+    try:
+        with open(path, encoding="utf-8") as fh:
+            src = fh.read()
+        c_code = Compiler().compile_ast(Loader().parse(src, path))
+    except Unsupported as ex:
+        sys.stderr.write("[Agni] --fast: line %s uses %s, so this runs in the interpreter instead.\n" %
+                         (ex.line, ex.msg.split(" isn't")[0].lower()))
+        return None
+    except (AgniError, OSError):
+        return None                       # the interpreter will report it properly
+    if not find_cc():
+        sys.stderr.write("[Agni] --fast needs a C compiler (Termux: pkg install clang, elsewhere: pip install ziglang). "
+                         "Running in the interpreter instead.\n")
+        return None
+    cache = os.path.join(os.environ.get("AGNI_CACHE") or os.path.join(os.path.expanduser("~"), ".cache", "agni"))
+    os.makedirs(cache, exist_ok=True)
+    exe = os.path.join(cache, hashlib.sha256(c_code.encode("utf-8")).hexdigest()[:20] + (".exe" if os.name == "nt" else ""))
+    if not os.path.exists(exe):
+        try:
+            build(c_code, exe, None, "-O2")
+        except (RuntimeError, OSError) as ex:
+            sys.stderr.write("[Agni] --fast: the C build failed (%s). Running in the interpreter instead.\n" % ex)
+            return None
+    sys.stdout.flush()
+    return subprocess.call([exe] + list(args))
+
+
+def cmd_install(a):
+    import subprocess
+    print("[Agni] Installing Python libraries: " + " ".join(a.libs))
+    code = subprocess.call([sys.executable, "-m", "pip", "install"] + a.libs)
+    if code == 0:
+        print("[Agni] Done. Use it with:  let lib = python(\"%s\")" % a.libs[0])
+    return code
 
 
 def cmd_check(a):
@@ -127,6 +175,7 @@ def main(argv=None):
     p.add_argument("--version", action="version", version="agni " + __version__)
     sub = p.add_subparsers(dest="cmd")
     r = sub.add_parser("run", help="run a program")
+    r.add_argument("--fast", action="store_true", help="compile to native code first (C speed)")
     r.add_argument("file")
     r.add_argument("args", nargs=argparse.REMAINDER, help="passed to the program as args()")
     b = sub.add_parser("build", help="compile to a native program")
@@ -139,12 +188,15 @@ def main(argv=None):
     sub.add_parser("repl", help="interactive prompt")
     sub.add_parser("demo", help="run the built-in demos")
     sub.add_parser("help", help="show this help")
+    ins = sub.add_parser("install", help="install Python libraries for python(\"...\")")
+    ins.add_argument("libs", nargs="+")
     a = p.parse_args(argv)
     if a.cmd == "help":
         p.print_help(); return 0
     if a.cmd is None:
         return cmd_repl(a)
-    return {"run": cmd_run, "build": cmd_build, "check": cmd_check, "repl": cmd_repl, "demo": cmd_demo}[a.cmd](a)
+    return {"run": cmd_run, "build": cmd_build, "check": cmd_check, "repl": cmd_repl, "demo": cmd_demo,
+            "install": cmd_install}[a.cmd](a)
 
 
 if __name__ == "__main__":

@@ -30,6 +30,26 @@ class CLI(unittest.TestCase):
             o, e, c = agni("run", p)
             self.assertEqual(c, 0)
 
+    def test_run_fast(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "f.agni")
+            with open(p, "w") as fh:
+                fh.write('fn sq(x) { return x * x }\nlet t = 0\nfor i in range(1000) { t += sq(i) }\nprint(t)\n')
+            env_cache = os.path.join(d, "cache")
+            os.environ["AGNI_CACHE"] = env_cache
+            try:
+                o, e, c = agni("run", "--fast", p)
+                self.assertEqual((o, c), ("332833500\n", 0), e)
+                # something --fast can't compile falls back to the interpreter with a note
+                q = os.path.join(d, "g.agni")
+                with open(q, "w") as fh:
+                    fh.write('let m = python("math")\nprint(m.gcd(12, 18))\n')
+                o, e, c = agni("run", "--fast", q)
+                self.assertEqual((o, c), ("6\n", 0))
+                self.assertIn("interpreter", e)
+            finally:
+                del os.environ["AGNI_CACHE"]
+
     def test_missing_file(self):
         o, e, c = agni("nope.agni")
         self.assertEqual(c, 2)

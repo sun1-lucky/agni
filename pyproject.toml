@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agni-lang"
-version = "1.0.0"
+version = "1.1.0"
 description = "Agni: a small, safe language for space, crypto and AI maths - units, exact numbers, secrets and contracts built in."
 readme = "README.md"
 requires-python = ">=3.9"

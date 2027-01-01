@@ -5,6 +5,7 @@ from decimal import Decimal
 from .errors import AgniError
 from .units import dims_mul, dims_pow, describe
 from .values import Q, Secret, Fn, Builtin, show, type_name
+from .pybridge import PyObj, to_py, to_agni, get_attr, call_py, py_op, py_error
 
 ZERO = Decimal(0)
 ONE = Decimal(1)
@@ -32,6 +33,19 @@ class ContinueLoop(Exception):
     pass
 
 
+import operator as _op
+FAST = {"+": _op.add, "-": _op.sub, "*": _op.mul, "/": _op.truediv, "%": _op.mod,
+        "<": _op.lt, ">": _op.gt, "<=": _op.le, ">=": _op.ge, "==": _op.eq, "!=": _op.ne}
+_new = object.__new__
+
+
+def qplain(v):
+    """Make a plain (unitless) number quickly."""
+    q = _new(Q)
+    q.v = v; q.d = {}; q.show = None
+    return q
+
+
 # ------------------------------------------------------------------ helpers
 def num_of(v, line, what="a number"):
     if isinstance(v, Q):
@@ -57,7 +71,7 @@ def no_secret(v, line, what):
 
 
 def truthy(v, line=None):
-    if isinstance(v, bool):
+    if v is True or v is False:
         return v
     if isinstance(v, Q):
         return v.v != 0
@@ -67,6 +81,11 @@ def truthy(v, line=None):
         return False
     if isinstance(v, (str, list, dict)):
         return len(v) > 0
+    if isinstance(v, PyObj):
+        try:
+            return bool(v.obj)
+        except Exception as ex:
+            raise py_error("a yes/no check", ex, line)
     return True
 
 
@@ -99,6 +118,8 @@ def matmul(a, b, line):
 def arith(op, a, b, line):
     if isinstance(a, Q) and isinstance(b, Q):
         return arith_q(op, a, b, line)
+    if isinstance(a, PyObj) or isinstance(b, PyObj):
+        return py_op(op, a, b, line)
     if isinstance(a, Secret) or isinstance(b, Secret):
         ia = a.inner if isinstance(a, Secret) else a
         ib = b.inner if isinstance(b, Secret) else b
@@ -172,6 +193,8 @@ def arith_q(op, a, b, line):
 
 
 def compare(op, a, b, line):
+    if isinstance(a, PyObj) or isinstance(b, PyObj):
+        return py_op(op, a, b, line)
     if op == "in":
         no_secret(b, line, "searched")
         no_secret(a, line, "searched for")
@@ -277,6 +300,7 @@ class Interp:
             "var": self.e_var, "list": self.e_list, "map": self.e_map, "secret": self.e_secret,
             "neg": self.e_neg, "not": self.e_not, "to": self.e_to, "bin": self.e_bin,
             "index": self.e_index, "call": self.e_call, "lambda": self.e_lambda,
+            "attr": self.e_attr,
         }
 
     # ---- running
@@ -311,6 +335,13 @@ class Interp:
             if not -len(seq) <= i < len(seq):
                 raise AgniError("Position %d is outside the list (it has %d items)." % (i, len(seq)), line)
             seq[i] = val
+        elif isinstance(seq, PyObj):
+            try:
+                seq.obj[to_py(key, line, self)] = to_py(val, line, self)
+            except AgniError:
+                raise
+            except Exception as ex:
+                raise py_error("setting an item", ex, line)
         elif isinstance(seq, dict):
             no_secret(key, line, "used as map keys")
             try:
@@ -365,6 +396,11 @@ class Interp:
             it = list(it.keys())
         elif isinstance(it, str):
             it = list(it)
+        elif isinstance(it, PyObj):
+            try:
+                it = [to_agni(x) for x in it.obj]
+            except Exception as ex:
+                raise py_error("looping", ex, line)
         elif not isinstance(it, list):
             raise AgniError("'for ... in' needs a list, map, text or range(), not %s." % type_name(it), line)
         return self._loop(name, body, list(it), env)
@@ -420,6 +456,8 @@ class Interp:
         return self.E[e[0]](e, env)
 
     def e_qty(self, e, env):
+        if not e[2] and e[3] is None:
+            return qplain(e[1]) if e[1].__class__ is Decimal else Q(e[1])
         return Q(e[1], e[2], e[3])
 
     def e_lit(self, e, env):
@@ -429,9 +467,13 @@ class Interp:
         return None
 
     def e_var(self, e, env):
-        try:
-            return env.lookup(e[1])
-        except KeyError:
+        name = e[1]
+        while env is not None:
+            v = env.vars
+            if name in v:
+                return v[name]
+            env = env.parent
+        if True:
             raise AgniError("'%s' doesn't exist yet." % e[1], e[2], "Create it first with: let %s = ..." % e[1])
 
     def e_list(self, e, env):
@@ -477,12 +519,31 @@ class Interp:
 
     def e_bin(self, e, env):
         op, line = e[1], e[4]
+        E = self.E
         if op == "and":
             return truthy(self.eval(e[2], env), line) and truthy(self.eval(e[3], env), line)
         if op == "or":
             return truthy(self.eval(e[2], env), line) or truthy(self.eval(e[3], env), line)
-        a = self.eval(e[2], env)
-        b = self.eval(e[3], env)
+        x, y = e[2], e[3]
+        a = E[x[0]](x, env)
+        b = E[y[0]](y, env)
+        # fast path: two plain numbers (no units, no display label) - the hot case in loops
+        if type(a) is Q and type(b) is Q and not a.d and not b.d and a.show is None and b.show is None:
+            f = FAST.get(op)
+            if f is not None:
+                av, bv = a.v, b.v
+                try:
+                    if op == "/" or op == "%":
+                        if bv:
+                            r = f(av, bv)
+                            if op == "%" and r and (r < 0) != (bv < 0):
+                                r += bv
+                            return qplain(r)
+                    else:
+                        r = f(av, bv)
+                        return r if r.__class__ is bool else qplain(r)
+                except ArithmeticError:
+                    pass                      # let the slow path report it nicely
         try:
             if op in ("==", "!=", "<", ">", "<=", ">=", "in"):
                 return compare(op, a, b, line)
@@ -508,14 +569,35 @@ class Interp:
                                 (i, "list" if isinstance(seq, list) else "text", len(seq)), line,
                                 "Positions start at 0.")
             return seq[i]
+        if isinstance(seq, PyObj):
+            try:
+                return to_agni(seq.obj[to_py(key, line, self)])
+            except AgniError:
+                raise
+            except Exception as ex:
+                raise py_error("indexing", ex, line)
         raise AgniError("Only lists, maps and text can be indexed, not %s." % type_name(seq), line)
 
     def e_lambda(self, e, env):
         return Fn("anonymous", e[1], None, None, e[2], env, self.file)
 
+    def e_attr(self, e, env):
+        return get_attr(self.eval(e[1], env), e[2], e[3])
+
     def e_call(self, e, env):
         f = self.eval(e[1], env)
-        args = [self.eval(a, env) for a in e[2]]
+        args, kwargs = [], None
+        for a in e[2]:
+            if a[0] == "kwarg":
+                if kwargs is None:
+                    kwargs = {}
+                kwargs[a[1]] = self.eval(a[2], env)
+            else:
+                args.append(self.eval(a, env))
+        if isinstance(f, PyObj):
+            return call_py(f, args, kwargs or {}, e[3], self)
+        if kwargs:
+            raise AgniError("Named inputs like %s=... only work with Python libraries." % next(iter(kwargs)), e[3])
         return self.call(f, args, e[3])
 
     def call(self, f, args, line):
@@ -527,6 +609,8 @@ class Interp:
                                 (f.name, type(ex).__name__), line)
             except (OverflowError, ValueError) as ex:
                 raise AgniError("%s() can't handle that input (%s)." % (f.name, ex), line)
+        if isinstance(f, PyObj):
+            return call_py(f, args, {}, line, self)
         if not isinstance(f, Fn):
             raise AgniError("%s is not a function." % show(f, True), line)
         if len(args) != len(f.params):

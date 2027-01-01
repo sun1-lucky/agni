@@ -13,7 +13,8 @@ Expressions
   ("var", name, line) ("list", items, line) ("map", pairs, line) ("secret", e, line)
   ("neg", e, line) ("not", e, line) ("to", e, (label, factor, dims), line)
   ("bin", op, a, b, line) ("index", seq, idx, line) ("call", f, args, line)
-  ("lambda", params, body, line)
+  ("lambda", params, body, line)      ("attr", e, name, line)
+  call arguments may include ("kwarg", name, expr, line) for Python libraries: f(x, color="red")
 """
 import os
 from decimal import Decimal, InvalidOperation
@@ -385,12 +386,35 @@ class Parser:
         self.eat("op", close)
         return items
 
+    def call_args(self):
+        items, named = [], False
+        while not self.at_op(")"):
+            tk, nxt = self.peek(), self.peek(1)
+            if tk[0] == "id" and nxt is not None and nxt[0] == "op" and nxt[1] == "=":
+                self.i += 2
+                items.append(("kwarg", tk[1], self.expr(), tk[2])); named = True
+            else:
+                if named:
+                    raise self.err("Named inputs (like color=...) must come after the plain ones.", tk)
+                items.append(self.expr())
+            if not self.at_op(")"):
+                self.eat("op", ",")
+        self.eat("op", ")")
+        return items
+
     def postfix(self):
         e = self.atom()
         while True:
             if self.at_op("("):
                 line = self.eat("op", "(")[2]
-                e = ("call", e, self.args(")"), line)
+                e = ("call", e, self.call_args(), line)
+            elif self.at_op("."):
+                line = self.eat("op", ".")[2]
+                tk = self.peek()
+                if tk[0] not in ("id", "kw"):
+                    raise self.err("Expected a name after '.'.", tk)
+                self.i += 1
+                e = ("attr", e, tk[1], line)
             elif self.at_op("["):
                 line = self.eat("op", "[")[2]; idx = self.expr(); self.eat("op", "]")
                 e = ("index", e, idx, line)

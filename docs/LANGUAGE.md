@@ -1,4 +1,4 @@
-# The Agni language (1.0)
+# The Agni language (1.1)
 
 ## Basics
 
@@ -198,6 +198,37 @@ Agni looks next to the importing file, then in the folders listed in `AGNI_PATH`
 `num("5 km")` reads a quantity from text. `sort(list, fn(x) { return key })` sorts by a key.
 `args()` gives the words typed after the file name: `agni tool.agni a b`.
 
+## Python libraries
+
+Agni can use any Python library. Install it once (`agni install numpy`, or `pip install numpy`), then:
+
+```agni
+let np = python("numpy")
+let a = np.array([1, 2, 3, 4])
+print(a * 2, a.mean())                  # [2 4 6 8] 2.5
+let xs = np.linspace(0, 1, num=5)       # named inputs: name=value, after the plain ones
+print(xs[1], len(xs))
+
+let b = python("builtins")
+print(b.sorted([3, 1, 2], key=fn(x) { return -x }))   # Agni functions work as callbacks
+```
+
+- `.name` reads an attribute or method; call it like any function. `obj[key]`, `obj[key] = v`, `for x in obj`,
+  `len(obj)` and the operators (`+ - * / % ** @`, comparisons) all go to Python.
+- Plain numbers, text, yes/no, `nothing`, lists and maps are copied in both directions (tuples come back as lists).
+  Anything else (a NumPy array, a DataFrame, a model) stays a Python object you keep using.
+- Numbers with units can't be passed in: divide by the unit first (`speed / (1 km/h)`). Secrets can never be passed.
+- A Python exception becomes an Agni error you can `try`/`catch`. A missing library tells you what to install.
+- Maps also allow `m.key` as a short form of `m["key"]`.
+- C libraries: use Python's `ctypes` the same way, e.g. `python("ctypes").CDLL(...)`.
+
+## Fast mode
+
+`agni run --fast file.agni` compiles the program to native code (see below), caches it in `~/.cache/agni`
+(or `$AGNI_CACHE`) and runs it. The first run builds; later runs start instantly. If the program uses something
+compiled mode doesn't support yet, or there is no C compiler, it says so and runs in the interpreter instead.
+Fast mode uses 64-bit numbers like C, not the interpreter's exact decimals.
+
 ## Compiled mode
 
 `agni build file.agni` turns a program into a native executable. Units are checked while compiling,
@@ -208,5 +239,5 @@ Supported: numbers with units, text, yes/no, secret text, `let`/`=`/`+=`, `if`/`
 and `print write abs sqrt exp log sin cos tan asin acos atan tanh sigmoid relu round floor ceil min max
 assert error exit clock`.
 
-Not yet: lists, maps, `try`/`catch`, joining text with `+`, functions as values, and the file, JSON, web,
+Not yet: Python libraries, lists, maps, `try`/`catch`, joining text with `+`, functions as values, and the file, JSON, web,
 random and crypto builtins. `agni check` tells you whether a file can be compiled.

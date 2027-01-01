@@ -87,6 +87,8 @@ def type_name(v):
         return "secret"
     if isinstance(v, (Fn, Builtin)):
         return "function"
+    if type(v).__name__ == "PyObj":
+        return "Python " + type(v.obj).__name__
     return "value"
 
 

@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.0 (2027-01-01)
+
+- **Python libraries**: `python("numpy")` imports any Python library. Attribute access (`obj.name`), named inputs
+  (`f(x, key=value)`), indexing, loops, `len` and operators work on Python objects; Agni functions can be callbacks.
+  Units and secrets are blocked from leaking into Python.
+- `m.key` works on maps as a short form of `m["key"]`.
+- `agni run --fast`: compile, cache and run native code, with automatic fallback to the interpreter.
+- `agni install LIB`: install Python libraries.
+- Interpreter about 25% faster on number loops.
+- Benchmarks against C and Python in `benchmarks/`.
+- New example `examples/python_libs.agni`; 74 tests.
+
 ## 1.0.0 (2027-01-01)
 
 **New**

@@ -122,6 +122,8 @@ class Compiler:
             return c_string(e[1]), STR
         if k == "nothing":
             self.unsupported("'nothing'", line)
+        if k == "attr":
+            self.unsupported("Python libraries and '.name' access", line)
         if k == "var":
             found = sc.find(e[1])
             if found is None:
@@ -271,6 +273,8 @@ class Compiler:
         if fn[0] != "var":
             self.unsupported("Calling something that isn't a named function", line)
         name = fn[1]
+        if any(a[0] == "kwarg" for a in e[2]):
+            self.unsupported("Named inputs (name=value)", line)
         args = [self.expr(a, sc) for a in e[2]]
         user = sc.find(name) is None and name in self.funcs
         if not user:
